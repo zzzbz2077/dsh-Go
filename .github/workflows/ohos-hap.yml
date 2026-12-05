@@ -59,12 +59,16 @@ jobs:
             openjdk-17-jdk-headless cmake ninja-build patch make gcc g++ \
             xz-utils unzip zip curl ca-certificates
 
-      # The noble runner ships clang 18 (new enough for Node 24); apt.llvm.org's clang-23
-      # debs are incompatible with noble's t64-renamed libxml2, so use the preinstalled one.
-      - name: Use the preinstalled clang (align the pinned version to it)
+      # Use LLVM's official prebuilt 23.1.1 tarball (exact version; avoids apt's libxml2
+      # naming mismatch on noble and matches build-runtimes.py's pinned LLVM_VERSION).
+      - name: Install clang 23.1.1 from the official prebuilt tarball
         run: |
           set -x
-          CLANG_BIN="$(command -v clang || command -v clang-18 || command -v clang-17)"
+          curl -fSL --retry 3 -o /tmp/llvm.tar.xz \
+            https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.1/LLVM-23.1.1-Linux-X64.tar.xz
+          mkdir -p /tmp/llvm
+          tar -xJf /tmp/llvm.tar.xz -C /tmp/llvm --strip-components=1
+          CLANG_BIN=/tmp/llvm/bin/clang
           "$CLANG_BIN" --version
           CLANG_VER="$("$CLANG_BIN" -dumpversion)"
           sed -i "s/LLVM_VERSION = '[^']*'/LLVM_VERSION = '$CLANG_VER'/" runtime/ohos/node/build-runtimes.py
