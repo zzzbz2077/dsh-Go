@@ -114,7 +114,17 @@ jobs:
       - name: Install the pinned build tools (esbuild 0.27.3)
         run: npm ci --ignore-scripts --no-audit --no-fund --prefix runtime/ohos/node/build-tools
 
+      - name: Restore the libnode + runtimes cache (avoid recompiling ~2h on every run)
+        id: nodecache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/runtimes
+            ${{ runner.temp }}/node-out
+          key: ohos-node-v${{ env.NODE_PIN }}-llvm-23.1.1-v1
+
       - name: Build the OHOS C++ runtimes (LLVM 23.1.1)
+        if: steps.nodecache.outputs.cache-hit != 'true'
         run: |
           python3 runtime/ohos/node/build-runtimes.py \
             --sdk-native "$PWD/sdk/native" --clang "$CLANG_BIN" \
@@ -122,6 +132,7 @@ jobs:
             --work "$RUNNER_TEMP/runtimes-build" --output "$RUNNER_TEMP/runtimes" --jobs 4
 
       - name: Cross-compile libnode.so for OHOS (longest step)
+        if: steps.nodecache.outputs.cache-hit != 'true'
         run: |
           python3 runtime/ohos/node/build-node.py \
             --sdk-native "$PWD/sdk/native" --clang "$CLANG_BIN" \
@@ -129,6 +140,15 @@ jobs:
             --source-archive "$PWD/dl/node.tar.xz" \
             --host-node "$(command -v node)" \
             --work "$RUNNER_TEMP/node-build" --output "$RUNNER_TEMP/node-out" --jobs 4
+
+      - name: Save the libnode + runtimes cache
+        if: steps.nodecache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/runtimes
+            ${{ runner.temp }}/node-out
+          key: ohos-node-v${{ env.NODE_PIN }}-llvm-23.1.1-v1
 
       - name: Fetch the locked native addon inputs
         run: |
@@ -154,6 +174,7 @@ jobs:
 
       - name: Build and audit the HAP native library set
         run: |
+          set +e
           python3 runtime/ohos/native/build-hap-libs.py \
             --sdk-native "$PWD/sdk/native" --clang "$CLANG_BIN" \
             --cxx-runtime "$RUNNER_TEMP/runtimes" \
@@ -166,6 +187,15 @@ jobs:
             --sqlite3-package "$PWD/dl/sqlite3-pkg" \
             --workspace-grants \
             --work "$RUNNER_TEMP/hap-libs-build" --output "$RUNNER_TEMP/hap-libs"
+          STATUS=$?
+          if [ "$STATUS" -ne 0 ]; then
+            echo "=== build-hap-libs FAILED (exit $STATUS); dumping compile logs ==="
+            find "$RUNNER_TEMP/hap-libs-build" -name 'compile.log' | while read -r f; do
+              echo "=== $f ==="
+              cat "$f" || true
+            done
+            exit "$STATUS"
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
