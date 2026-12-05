@@ -62,11 +62,16 @@ jobs:
       # build-node.py requires clang 23.1.1 exactly (runtime/ohos/node/BUILD.md).
       - name: Install clang 23
         run: |
+          set -x
+          sudo apt-get update
+          apt-cache policy libxml2 libxml2t64 libxml2-dev || true
+          # noble renamed libxml2 -> libxml2t64 (64-bit time_t); install whichever exists
+          sudo apt-get install -y libxml2t64 || sudo apt-get install -y libxml2-dev || sudo apt-get install -y libxml2
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/apt.llvm.org.gpg
           echo "deb [signed-by=/usr/share/keyrings/apt.llvm.org.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
             | sudo tee /etc/apt/sources.list.d/llvm23.list
           sudo apt-get update
-          sudo apt-get install -y libxml2 clang-23
+          sudo apt-get install -y clang-23
           /usr/bin/clang-23 --version
           # build-runtimes.py pins LLVM_VERSION exactly; align it to the installed snapshot
           CLANG_VER="$(/usr/bin/clang-23 -dumpversion)"
