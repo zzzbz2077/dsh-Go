@@ -46,12 +46,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Free disk and add swap (V8 cross-compile is memory hungry)
+      - name: Free disk space (runner has 16 GB RAM; -j4 needs no swap)
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
             /usr/local/share/powershell /opt/microsoft 2>/dev/null || true
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
           df -h / && free -h
 
       - name: Install build dependencies
