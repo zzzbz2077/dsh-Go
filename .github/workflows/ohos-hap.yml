@@ -146,7 +146,7 @@ jobs:
 
       - name: Fetch the pinned SQLite inputs (the AOT carries a libsqlite3.so asset)
         run: |
-          curl -fSL --retry 3 -o dl/sqlite.zip https://sqlite.org/2025/sqlite-amalgamation-3540100.zip
+          curl -fSL --retry 3 -o dl/sqlite.zip https://sqlite.org/2026/sqlite-amalgamation-3540100.zip
           echo "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9  dl/sqlite.zip" | sha256sum -c -
           curl -fSL --retry 3 -o dl/sqlite3-pub.tar.gz https://pub.dev/api/archives/sqlite3-3.9.1.tar.gz
           echo "8765980411f9b6733534efe9d014fad0750fa649590598772c04692deb34886b  dl/sqlite3-pub.tar.gz" | sha256sum -c -
