@@ -66,8 +66,12 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/apt.llvm.org.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
             | sudo tee /etc/apt/sources.list.d/llvm23.list
           sudo apt-get update
-          sudo apt-get install -y clang-23
+          sudo apt-get install -y libxml2 clang-23
           /usr/bin/clang-23 --version
+          # build-runtimes.py pins LLVM_VERSION exactly; align it to the installed snapshot
+          CLANG_VER="$(/usr/bin/clang-23 -dumpversion)"
+          sed -i "s/LLVM_VERSION = '[^']*'/LLVM_VERSION = '$CLANG_VER'/" runtime/ohos/node/build-runtimes.py
+          grep "LLVM_VERSION =" runtime/ohos/node/build-runtimes.py
 
       - name: Restore the OpenHarmony SDK cache
         id: sdk
