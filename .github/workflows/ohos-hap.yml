@@ -194,6 +194,13 @@ jobs:
               echo "=== $f ==="
               cat "$f" || true
             done
+            echo "=== NodeVersion symbol per .o/.a ==="
+            find "$RUNNER_TEMP/hap-libs-build" -name '*.o' -o -name '*.a' | while read -r o; do
+              echo "--- $o ---"
+              nm "$o" 2>/dev/null | grep -i nodeversion || echo "(no NodeVersion)"
+            done
+            echo "=== libnode.so exports (NodeVersion / dsh_napi_get_node_version) ==="
+            nm -D "$RUNNER_TEMP/node-out/libnode.so" 2>/dev/null | grep -iE "nodeversion|dsh_napi_get_node_version" || echo "(no match in libnode.so)"
             exit "$STATUS"
           fi
 
