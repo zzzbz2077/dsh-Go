@@ -201,6 +201,17 @@ jobs:
             done
             echo "=== libnode.so exports (NodeVersion / dsh_napi_get_node_version) ==="
             nm -D "$RUNNER_TEMP/node-out/libnode.so" 2>/dev/null | grep -iE "nodeversion|dsh_napi_get_node_version" || echo "(no match in libnode.so)"
+            echo "=== manual recompile native_types.cc (does NodeVersion compile in?) ==="
+            NT_SRC="$PWD/dl/loader/packages/native/src/native_types.cc"
+            NT_OUT=/tmp/nt-diag.o
+            "$CLANG_BIN" --target=aarch64-linux-ohos --sysroot="$PWD/sdk/native/sysroot" \
+              -std=c++17 -O2 -fPIC -stdlib=libc++ -fvisibility=hidden -fno-exceptions \
+              -include "$PWD/runtime/ohos/node/napi-rename.h" \
+              -DNAPI_VERSION=9 -DNARB_BACKEND=1 -DNARB_PRODUCT=1 -DNODE_ADDON_API_DISABLE_CPP_EXCEPTIONS \
+              -I "$PWD/node-v24.22.1/src" -I "$PWD/dl/node-addon-api" \
+              -c "$NT_SRC" -o "$NT_OUT" 2>&1 || echo "(recompile FAILED)"
+            echo "--- nm $NT_OUT (NodeVersion) ---"
+            nm "$NT_OUT" 2>/dev/null | grep -i nodeversion || echo "(no NodeVersion in recompiled .o)"
             exit "$STATUS"
           fi
 
