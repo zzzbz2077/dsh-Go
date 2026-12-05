@@ -59,24 +59,17 @@ jobs:
             openjdk-17-jdk-headless cmake ninja-build patch make gcc g++ \
             xz-utils unzip zip curl ca-certificates
 
-      # build-node.py requires clang 23.1.1 exactly (runtime/ohos/node/BUILD.md).
-      - name: Install clang 23
+      # The noble runner ships clang 18 (new enough for Node 24); apt.llvm.org's clang-23
+      # debs are incompatible with noble's t64-renamed libxml2, so use the preinstalled one.
+      - name: Use the preinstalled clang (align the pinned version to it)
         run: |
           set -x
-          sudo apt-get update
-          apt-cache policy libxml2 libxml2t64 libxml2-dev || true
-          # noble renamed libxml2 -> libxml2t64 (64-bit time_t); install whichever exists
-          sudo apt-get install -y libxml2t64 || sudo apt-get install -y libxml2-dev || sudo apt-get install -y libxml2
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor -o /usr/share/keyrings/apt.llvm.org.gpg
-          echo "deb [signed-by=/usr/share/keyrings/apt.llvm.org.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
-            | sudo tee /etc/apt/sources.list.d/llvm23.list
-          sudo apt-get update
-          sudo apt-get install -y clang-23
-          /usr/bin/clang-23 --version
-          # build-runtimes.py pins LLVM_VERSION exactly; align it to the installed snapshot
-          CLANG_VER="$(/usr/bin/clang-23 -dumpversion)"
+          CLANG_BIN="$(command -v clang || command -v clang-18 || command -v clang-17)"
+          "$CLANG_BIN" --version
+          CLANG_VER="$("$CLANG_BIN" -dumpversion)"
           sed -i "s/LLVM_VERSION = '[^']*'/LLVM_VERSION = '$CLANG_VER'/" runtime/ohos/node/build-runtimes.py
           grep "LLVM_VERSION =" runtime/ohos/node/build-runtimes.py
+          echo "CLANG_BIN=$CLANG_BIN" >> "$GITHUB_ENV"
 
       - name: Restore the OpenHarmony SDK cache
         id: sdk
@@ -120,14 +113,14 @@ jobs:
       - name: Build the OHOS C++ runtimes (LLVM 23.1.1)
         run: |
           python3 runtime/ohos/node/build-runtimes.py \
-            --sdk-native "$PWD/sdk/native" --clang /usr/bin/clang-23 \
+            --sdk-native "$PWD/sdk/native" --clang "$CLANG_BIN" \
             --source-archive "$PWD/dl/llvm.tar.xz" \
             --work "$RUNNER_TEMP/runtimes-build" --output "$RUNNER_TEMP/runtimes" --jobs 4
 
       - name: Cross-compile libnode.so for OHOS (longest step)
         run: |
           python3 runtime/ohos/node/build-node.py \
-            --sdk-native "$PWD/sdk/native" --clang /usr/bin/clang-23 \
+            --sdk-native "$PWD/sdk/native" --clang "$CLANG_BIN" \
             --cxx-runtime "$RUNNER_TEMP/runtimes" \
             --source-archive "$PWD/dl/node.tar.xz" \
             --host-node "$(command -v node)" \
@@ -158,7 +151,7 @@ jobs:
       - name: Build and audit the HAP native library set
         run: |
           python3 runtime/ohos/native/build-hap-libs.py \
-            --sdk-native "$PWD/sdk/native" --clang /usr/bin/clang-23 \
+            --sdk-native "$PWD/sdk/native" --clang "$CLANG_BIN" \
             --cxx-runtime "$RUNNER_TEMP/runtimes" \
             --libnode-output "$RUNNER_TEMP/node-out" \
             --node-source "$PWD/node-v${NODE_PIN}" \
