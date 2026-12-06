@@ -178,16 +178,7 @@ jobs:
           # custom runtime archives. Upstream passes only -L and that switch, so
           # run #10 left every libc++/libc++abi symbol undefined. Keep the
           # upstream source untouched; adjust only its build-script invocation.
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path('runtime/ohos/native/build-hap-libs.py')
-          text = path.read_text()
-          old = '''f'--ld-flag=-L{runtimes / "lib"}', f'--ld-flag=--ld-path={sdk / "llvm/bin/ld.lld"}','''
-          new = '''f'--ld-flag=-L{runtimes / "lib"}', f'--ld-flag=--ld-path={sdk / "llvm/bin/ld.lld"}',
-                    *(f'--ld-flag=-l:{name}' for name in ['libc++.a', 'libc++abi.a', 'libunwind.a']),'''
-          assert text.count(old) == 2, 'Expected the loader and workspace-grants link flags'
-          path.write_text(text.replace(old, new))
-          PY
+          python3 -c 'from pathlib import Path; path = Path("runtime/ohos/native/build-hap-libs.py"); text = path.read_text(); old = "f\x27--ld-flag=-L{runtimes / \"lib\"}\x27, f\x27--ld-flag=--ld-path={sdk / \"llvm/bin/ld.lld\"}\x27,"; new = old + "\n                    *(f\x27--ld-flag=-l:{name}\x27 for name in [\x27libc++.a\x27, \x27libc++abi.a\x27, \x27libunwind.a\x27]),"; assert text.count(old) == 2, "Expected the loader and workspace-grants link flags"; path.write_text(text.replace(old, new))'
           grep -n -A2 -B1 "libc++\.a" runtime/ohos/native/build-hap-libs.py
           python3 -m py_compile runtime/ohos/native/build-hap-libs.py
           set +e
@@ -211,13 +202,7 @@ jobs:
               cat "$f" || true
             done
             echo "=== Exact loader command recorded by build-loader.py ==="
-            python3 - <<'PY'
-            import json
-            from pathlib import Path
-            for report in Path(__import__('os').environ['RUNNER_TEMP']).glob('hap-libs-build/loader/**/build.json'):
-                print(report)
-                print(json.dumps(json.loads(report.read_text()).get('command'), indent=2))
-            PY
+            python3 -c 'import json, os; from pathlib import Path; reports = list(Path(os.environ["RUNNER_TEMP"]).glob("hap-libs-build/loader/**/build.json")); [print(p, json.dumps(json.loads(p.read_text()).get("command"), indent=2), sep="\n") for p in reports]'
             echo "=== libnode.so exports (dsh_napi_get_node_version) ==="
             "$PWD/sdk/native/llvm/bin/llvm-nm" -D "$RUNNER_TEMP/node-out/libnode.so" \
               | grep 'dsh_napi_get_node_version' || echo "(symbol missing)"
