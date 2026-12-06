@@ -291,6 +291,12 @@ jobs:
           tar -xf /tmp/node.tar.xz
           test -f "node-v${NODE_PIN}/src/node_api.h"
 
+      - name: Use the user's own bundle name (upstream name is taken in AGC)
+        run: |
+          grep -q '"ccchimneyyy.dsh.go"' app/ohos/AppScope/app.json5
+          sed -i 's/"ccchimneyyy\.dsh\.go"/"ccchimneyyy.dsh.go.yb"/g' app/ohos/AppScope/app.json5 app/ohos/entry/src/main/resources/base/profile/shortcuts_config.json
+          grep '"bundleName"' app/ohos/AppScope/app.json5
+
       - name: Compose the runtime and package the unsigned HAP
         env:
           OHOS_SDK: ${{ github.workspace }}/sdk
